@@ -31,6 +31,12 @@ Tested on **Samsung Galaxy Watch 6** (Wear OS 5+, `minSdk 30`).
 | `:mobile` | Optional Android companion app (`minSdk 26`, `targetSdk 35`) — AnkiDroid `FlashCardsContract` bridge and Standalone watch login helper |
 | `:shared` | Shared Kotlin models, Wear Data Layer protocol paths, HTML/Furigana/Cloze/LaTeX card parser, and unit tests |
 
+## Download APKs
+
+Pre-built APKs for both the **Wear OS watch app** (`WatchAnki-wear-*.apk`) and the **Android phone companion app** (`WatchAnki-companion-*.apk`) are published on the [GitHub Releases](https://github.com/dash-quack/WatchAnki/releases/latest) page.
+
+See [SETUP.md](SETUP.md) for wireless ADB sideloading, AnkiWeb/AnkiDroid configuration, and gesture calibration instructions.
+
 ## Quick Start
 
 ### Requirements
@@ -43,8 +49,8 @@ Tested on **Samsung Galaxy Watch 6** (Wear OS 5+, `minSdk 30`).
 # Run unit tests
 ./gradlew :shared:testDebugUnitTest :wear:testDebugUnitTest
 
-# Build optimized Wear OS release APK (recommended for daily use)
-./gradlew :wear:assembleRelease
+# Build release APKs (watch + phone companion)
+./gradlew :wear:assembleRelease :mobile:assembleRelease
 
 # Build debug APKs (watch + optional phone companion)
 ./gradlew :wear:assembleDebug :mobile:assembleDebug

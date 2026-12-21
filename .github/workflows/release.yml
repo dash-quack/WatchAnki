@@ -1,0 +1,74 @@
+name: Release APKs
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew :shared:testDebugUnitTest :wear:testDebugUnitTest --stacktrace
+
+      - name: Build release APKs
+        run: ./gradlew :wear:assembleRelease :mobile:assembleRelease --stacktrace
+
+      - name: Prepare APK assets
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          TAG_NAME="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          echo "TAG_NAME=$TAG_NAME" >> "$GITHUB_ENV"
+          mkdir -p release-assets
+          cp wear/build/outputs/apk/release/wear-release.apk "release-assets/WatchAnki-wear-${TAG_NAME}.apk"
+          cp mobile/build/outputs/apk/release/mobile-release.apk "release-assets/WatchAnki-companion-${TAG_NAME}.apk"
+          ls -lh release-assets/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat <<EOF > release-notes.md
+          ## Downloads
+
+          - **Wear OS Watch App:** \`WatchAnki-wear-${TAG_NAME}.apk\` (install on your Wear OS watch via ADB: \`adb install -r WatchAnki-wear-${TAG_NAME}.apk\`)
+          - **Android Phone Companion App:** \`WatchAnki-companion-${TAG_NAME}.apk\` (install on your Android phone for the AnkiDroid bridge or Standalone watch sign-in helper)
+
+          Both APKs are built in the same workflow with matching \`applicationId\` (\`com.watchanki.app\`) and signing key so Wear OS Data Layer communication works out of the box. See [SETUP.md](https://github.com/${GITHUB_REPOSITORY}/blob/main/SETUP.md) for sideloading and configuration instructions.
+          EOF
+          sed -i 's/^          //' release-notes.md
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" release-assets/*.apk --clobber
+          else
+            gh release create "$TAG_NAME" release-assets/*.apk \
+              --title "WatchAnki $TAG_NAME" \
+              --notes-file release-notes.md
+          fi
