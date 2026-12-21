@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">WatchAnki</string>
+    <string name="tile_label">WatchAnki Due</string>
+    <string name="complication_label">Anki Due Count</string>
+</resources>
