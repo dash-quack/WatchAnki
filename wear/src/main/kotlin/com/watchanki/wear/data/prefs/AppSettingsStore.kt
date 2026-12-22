@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.watchanki.wear.gesture.GestureAction
 import com.watchanki.wear.gesture.GestureMappingConfig
@@ -42,6 +43,7 @@ data class AppSettings(
     val lastSyncedAtMs: Long = 0L,
     val reviewedToday: Int = 0,
     val reviewedTodayEpochDay: Long = 0L,
+    val collapsedDeckIds: Set<Long> = emptySet(),
 )
 
 class AppSettingsStore(private val context: Context) {
@@ -67,6 +69,7 @@ class AppSettingsStore(private val context: Context) {
         val LAST_SYNCED_AT = longPreferencesKey("last_synced_at_ms")
         val REVIEWED_TODAY = longPreferencesKey("reviewed_today")
         val REVIEWED_DAY = longPreferencesKey("reviewed_today_epoch_day")
+        val COLLAPSED_DECK_IDS = stringSetPreferencesKey("collapsed_deck_ids")
     }
 
     val settings: Flow<AppSettings> = context.watchAnkiDataStore.data.map { prefs ->
@@ -99,6 +102,10 @@ class AppSettingsStore(private val context: Context) {
             lastSyncedAtMs = prefs[Keys.LAST_SYNCED_AT] ?: 0L,
             reviewedToday = reviewedToday,
             reviewedTodayEpochDay = today,
+            collapsedDeckIds = prefs[Keys.COLLAPSED_DECK_IDS]
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toSet()
+                ?: emptySet(),
         )
     }.distinctUntilChanged()
 
@@ -168,6 +175,14 @@ class AppSettingsStore(private val context: Context) {
             val currentCount = if (currentDay == today) prefs[Keys.REVIEWED_TODAY] ?: 0L else 0L
             prefs[Keys.REVIEWED_DAY] = today
             prefs[Keys.REVIEWED_TODAY] = (currentCount + delta).coerceAtLeast(0L)
+        }
+    }
+
+    suspend fun toggleDeckCollapsed(deckId: Long) {
+        val key = deckId.toString()
+        context.watchAnkiDataStore.edit { prefs ->
+            val current = prefs[Keys.COLLAPSED_DECK_IDS] ?: emptySet()
+            prefs[Keys.COLLAPSED_DECK_IDS] = if (key in current) current - key else current + key
         }
     }
 

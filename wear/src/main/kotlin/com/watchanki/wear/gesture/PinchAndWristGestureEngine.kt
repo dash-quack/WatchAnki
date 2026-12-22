@@ -36,6 +36,7 @@ class PinchAndWristGestureEngine(
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val linearAccel: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
     private val gyroscope: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val gravity: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
 
     private val classifier = ImuGestureClassifier()
     private val classifierLock = Any()
@@ -121,6 +122,14 @@ class PinchAndWristGestureEngine(
         sensorHandler = handler
         linearAccel?.let { registerSensorSafe(it, handler) }
         gyroscope?.let { registerSensorSafe(it, handler) }
+        gravity?.let {
+            registerSensorSafe(
+                sensor = it,
+                handler = handler,
+                samplingPeriodUs = GRAVITY_SAMPLING_PERIOD_US,
+                fallbackDelay = SensorManager.SENSOR_DELAY_UI,
+            )
+        }
     }
 
     /**
@@ -191,6 +200,10 @@ class PinchAndWristGestureEngine(
                 Sensor.TYPE_GYROSCOPE -> {
                     classifier.onGyroscope(event.timestamp, event.values[0], event.values[1], event.values[2])
                 }
+                Sensor.TYPE_GRAVITY -> {
+                    classifier.onGravity(event.values[2])
+                    null
+                }
                 else -> null
             }
             remainingMs = classifier.pendingRemainingMs(nowMs)
@@ -234,11 +247,16 @@ class PinchAndWristGestureEngine(
         handler?.postDelayed(timeoutRunnable, delayMs)
     }
 
-    private fun registerSensorSafe(sensor: Sensor, handler: Handler) {
+    private fun registerSensorSafe(
+        sensor: Sensor,
+        handler: Handler,
+        samplingPeriodUs: Int = SAMPLING_PERIOD_US,
+        fallbackDelay: Int = SensorManager.SENSOR_DELAY_GAME,
+    ) {
         try {
-            sensorManager.registerListener(this, sensor, SAMPLING_PERIOD_US, 0, handler)
+            sensorManager.registerListener(this, sensor, samplingPeriodUs, 0, handler)
         } catch (_: SecurityException) {
-            sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME, 0, handler)
+            sensorManager.registerListener(this, sensor, fallbackDelay, 0, handler)
         }
     }
 
@@ -264,6 +282,7 @@ class PinchAndWristGestureEngine(
 
     private companion object {
         const val SAMPLING_PERIOD_US = 20_000 // 50 Hz (matches SENSOR_DELAY_GAME)
+        const val GRAVITY_SAMPLING_PERIOD_US = 100_000 // 10 Hz
         const val TIMEOUT_SLACK_MS = 5L
         const val TELEMETRY_INTERVAL_MS = 66L // ~15 fps max on calibration screen
         const val TELEMETRY_EPSILON = 0.05f

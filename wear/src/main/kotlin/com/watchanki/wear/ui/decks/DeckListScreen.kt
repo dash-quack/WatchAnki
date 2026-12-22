@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -34,10 +33,10 @@ import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.Icon
+import androidx.wear.compose.material3.IconButton
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.ScreenScaffold
 import androidx.wear.compose.material3.Text
-import com.watchanki.shared.model.DeckSummary
 import com.watchanki.wear.data.FullSyncDirection
 import com.watchanki.wear.data.SyncState
 import com.watchanki.wear.data.prefs.SyncMode
@@ -50,6 +49,7 @@ import java.util.Date
 fun DeckListScreen(
     state: DeckListUiState,
     onOpenDeck: (Long) -> Unit,
+    onToggleDeckCollapsed: (Long) -> Unit,
     onSync: () -> Unit,
     onFullSync: (FullSyncDirection) -> Unit,
     onOpenLogin: () -> Unit,
@@ -215,13 +215,14 @@ fun DeckListScreen(
                 }
             } else {
                 items(
-                    items = state.decks,
-                    key = { it.id },
+                    items = state.visibleDecks,
+                    key = { it.deck.id },
                     contentType = { "deck" },
-                ) { deck ->
+                ) { item ->
                     DeckRowCard(
-                        deck = deck,
-                        onClick = { onOpenDeck(deck.id) },
+                        item = item,
+                        onClick = { onOpenDeck(item.deck.id) },
+                        onToggleCollapse = { onToggleDeckCollapsed(item.deck.id) },
                     )
                 }
             }
@@ -253,9 +254,11 @@ fun DeckListScreen(
 
 @Composable
 private fun DeckRowCard(
-    deck: DeckSummary,
+    item: DeckListItem,
     onClick: () -> Unit,
+    onToggleCollapse: () -> Unit,
 ) {
+    val deck = item.deck
     Card(
         onClick = onClick,
         modifier = Modifier
@@ -263,23 +266,58 @@ private fun DeckRowCard(
             .padding(start = (deck.depth.coerceAtMost(3) * 8).dp),
         colors = CardDefaults.cardColors(containerColor = WatchAnkiColors.SurfaceCard),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = deck.shortName,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = WatchAnkiColors.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(3.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CountBadge(deck.newCount, WatchAnkiColors.AccentPrimary)
-                CountBadge(deck.learnCount, WatchAnkiColors.SemanticAgain)
-                CountBadge(deck.reviewCount, WatchAnkiColors.SemanticGood)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = deck.shortName,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WatchAnkiColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CountBadge(deck.newCount, WatchAnkiColors.AccentPrimary)
+                    CountBadge(deck.learnCount, WatchAnkiColors.SemanticAgain)
+                    CountBadge(deck.reviewCount, WatchAnkiColors.SemanticGood)
+                    if (item.isCollapsed && item.hiddenSubdeckCount > 0) {
+                        Text(
+                            text = "+${item.hiddenSubdeckCount}",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = WatchAnkiColors.TextFurigana,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            if (item.hasChildren) {
+                IconButton(
+                    onClick = onToggleCollapse,
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = if (item.isCollapsed) {
+                            WatchAnkiIcons.ChevronRight
+                        } else {
+                            WatchAnkiIcons.ExpandMore
+                        },
+                        contentDescription = if (item.isCollapsed) {
+                            "Expand subdecks"
+                        } else {
+                            "Minimize subdecks"
+                        },
+                        tint = WatchAnkiColors.TextFurigana,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }

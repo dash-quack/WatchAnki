@@ -189,4 +189,102 @@ class ImuGestureClassifierTest {
         classifier.onLinearAcceleration(msToNs(640), 2.9f, 0f, 0f)?.let(emitted::add)
         assertTrue("Expected ambient vibration to suppress false triggers, got $emitted", emitted.isEmpty())
     }
+
+    @Test
+    fun armDownGravityBlocksSingleAndDoublePinch() {
+        for (gz in listOf(0f, -6f)) {
+            val single = ImuGestureClassifier(
+                pinchThreshold = 2.6f,
+                doublePinchWindowMs = 380L,
+                doublePinchMapped = false,
+            )
+            assertFalse(single.onGravity(gz))
+            assertNull(single.onLinearAcceleration(msToNs(0), 0f, 0f, 0f))
+            single.onGyroscope(msToNs(10), 0.05f, 0f, 0f)
+            assertNull(single.onLinearAcceleration(msToNs(20), 4.0f, 0f, 0f))
+            assertNull(single.onTick(600))
+            assertFalse(single.snapshot().pendingFirstPinch)
+
+            val dbl = ImuGestureClassifier(
+                pinchThreshold = 2.6f,
+                doublePinchWindowMs = 380L,
+                doublePinchMapped = true,
+            )
+            assertFalse(dbl.onGravity(gz))
+            assertNull(dbl.onLinearAcceleration(msToNs(0), 0f, 0f, 0f))
+            assertNull(dbl.onLinearAcceleration(msToNs(20), 4.0f, 0f, 0f))
+            assertNull(dbl.onLinearAcceleration(msToNs(40), 0f, 0f, 0f))
+            assertNull(dbl.onLinearAcceleration(msToNs(100), 0f, 0f, 0f))
+            assertNull(dbl.onLinearAcceleration(msToNs(260), 4.0f, 0f, 0f))
+            assertNull(dbl.onTick(800))
+            assertFalse(dbl.snapshot().pendingFirstPinch)
+        }
+    }
+
+    @Test
+    fun watchFaceUpGravityAllowsSingleAndDoublePinch() {
+        val single = ImuGestureClassifier(
+            pinchThreshold = 2.6f,
+            doublePinchWindowMs = 380L,
+            doublePinchMapped = false,
+        )
+        assertFalse(single.onGravity(7.5f))
+        assertNull(single.onLinearAcceleration(msToNs(0), 0f, 0f, 0f))
+        single.onGyroscope(msToNs(10), 0.05f, 0f, 0f)
+        assertEquals(GestureInput.SINGLE_PINCH, single.onLinearAcceleration(msToNs(20), 3.6f, 0f, 0f))
+
+        val dbl = ImuGestureClassifier(
+            pinchThreshold = 2.6f,
+            doublePinchWindowMs = 380L,
+            doublePinchMapped = true,
+        )
+        assertFalse(dbl.onGravity(7.5f))
+        val emitted = mutableListOf<GestureInput>()
+        dbl.onLinearAcceleration(msToNs(0), 0f, 0f, 0f)?.let(emitted::add)
+        dbl.onLinearAcceleration(msToNs(20), 3.6f, 0f, 0f)?.let(emitted::add)
+        dbl.onLinearAcceleration(msToNs(40), 0f, 0f, 0f)?.let(emitted::add)
+        dbl.onLinearAcceleration(msToNs(100), 0f, 0f, 0f)?.let(emitted::add)
+        dbl.onLinearAcceleration(msToNs(260), 3.5f, 0f, 0f)?.let(emitted::add)
+        dbl.onTick(800)?.let(emitted::add)
+        assertEquals(listOf(GestureInput.DOUBLE_PINCH), emitted)
+    }
+
+    @Test
+    fun droppingWristCancelsPendingPinchBeforeTimeout() {
+        val classifier = ImuGestureClassifier(
+            pinchThreshold = 2.6f,
+            doublePinchWindowMs = 380L,
+            doublePinchMapped = true,
+        )
+        assertFalse(classifier.onGravity(7.5f))
+        assertNull(classifier.onLinearAcceleration(msToNs(0), 0f, 0f, 0f))
+        assertNull(classifier.onLinearAcceleration(msToNs(20), 3.6f, 0f, 0f))
+        assertTrue(classifier.snapshot().pendingFirstPinch)
+
+        assertTrue(classifier.onGravity(1.0f))
+        assertFalse(classifier.snapshot().pendingFirstPinch)
+        assertNull(classifier.onTick(500))
+    }
+
+    @Test
+    fun withoutGravitySamplesPinchDetectionRemainsPermissive() {
+        val single = ImuGestureClassifier(
+            pinchThreshold = 2.6f,
+            doublePinchWindowMs = 380L,
+            doublePinchMapped = false,
+        )
+        assertNull(single.onLinearAcceleration(msToNs(0), 0f, 0f, 0f))
+        assertEquals(GestureInput.SINGLE_PINCH, single.onLinearAcceleration(msToNs(20), 3.6f, 0f, 0f))
+
+        val dbl = ImuGestureClassifier(
+            pinchThreshold = 2.6f,
+            doublePinchWindowMs = 380L,
+            doublePinchMapped = true,
+        )
+        assertNull(dbl.onLinearAcceleration(msToNs(0), 0f, 0f, 0f))
+        assertNull(dbl.onLinearAcceleration(msToNs(20), 3.6f, 0f, 0f))
+        assertNull(dbl.onLinearAcceleration(msToNs(40), 0f, 0f, 0f))
+        assertNull(dbl.onLinearAcceleration(msToNs(100), 0f, 0f, 0f))
+        assertEquals(GestureInput.DOUBLE_PINCH, dbl.onLinearAcceleration(msToNs(260), 3.5f, 0f, 0f))
+    }
 }

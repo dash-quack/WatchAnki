@@ -33,12 +33,17 @@ class ImuGestureClassifier(
     var wristRollDominanceMin: Float = 0.70f
     var wristReturnDominanceMin: Float = 0.65f
     var maxAccelGapMs: Long = 250L
+    var minViewingGravityZ: Float = 4.5f
+    var viewingPostureGateEnabled: Boolean = true
 
     private var hasPrevAccel = false
     private var prevAx = 0f
     private var prevAy = 0f
     private var prevAz = 0f
     private var lastAccelNs = 0L
+
+    private var hasGravity = false
+    private var lastGravityZ = 9.81f
 
     // Latest gyroscope snapshot (rad/s)
     private var gx = 0f
@@ -72,6 +77,8 @@ class ImuGestureClassifier(
         prevAy = 0f
         prevAz = 0f
         lastAccelNs = 0L
+        hasGravity = false
+        lastGravityZ = 9.81f
         gx = 0f
         gy = 0f
         gz = 0f
@@ -108,6 +115,20 @@ class ImuGestureClassifier(
         lastDetectedGesture = lastDetected,
         lastDetectedTimestampMs = lastDetectedMs,
     )
+
+    /**
+     * Updates the latest gravity Z component (positive when watch face points upward).
+     * Returns `true` if dropping out of viewing posture cancelled a pending first pinch.
+     */
+    fun onGravity(gz: Float): Boolean {
+        hasGravity = true
+        lastGravityZ = gz
+        if (pendingFirstPinch && !isViewingPosture()) {
+            pendingFirstPinch = false
+            return true
+        }
+        return false
+    }
 
     fun onGyroscope(timestampNs: Long, gx: Float, gy: Float, gz: Float): GestureInput? {
         val nowMs = timestampNs / 1_000_000L
@@ -203,6 +224,11 @@ class ImuGestureClassifier(
         val pendingEmission = checkPendingTimeout(nowMs)
         if (pendingEmission != null) return pendingEmission
 
+        if (!isViewingPosture()) {
+            pendingFirstPinch = false
+            return null
+        }
+
         // Ignore impulses during an active wrist flick, macro motion hold, or heavy arm swing.
         // Gate on both instantaneous and smoothed gyro so sudden swings are rejected on sample #1.
         if (waitingWristReturn) return null
@@ -255,8 +281,16 @@ class ImuGestureClassifier(
         return (doublePinchWindowMs - (nowMs - firstPinchTimeMs)).coerceAtLeast(0L)
     }
 
+    private fun isViewingPosture(): Boolean =
+        !viewingPostureGateEnabled || !hasGravity || lastGravityZ >= minViewingGravityZ
+
     private fun checkPendingTimeout(nowMs: Long): GestureInput? {
-        if (pendingFirstPinch && (nowMs - firstPinchTimeMs) >= doublePinchWindowMs) {
+        if (!pendingFirstPinch) return null
+        if (!isViewingPosture()) {
+            pendingFirstPinch = false
+            return null
+        }
+        if ((nowMs - firstPinchTimeMs) >= doublePinchWindowMs) {
             pendingFirstPinch = false
             return emit(GestureInput.SINGLE_PINCH, nowMs, pinchCooldownMs)
         }

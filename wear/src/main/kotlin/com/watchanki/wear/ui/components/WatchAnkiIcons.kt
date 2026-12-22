@@ -60,6 +60,22 @@ object WatchAnkiIcons {
         }
     }
 
+    val ChevronRight: ImageVector by lazy {
+        icon("ChevronRight", autoMirror = true) {
+            moveTo(9.29f, 6.71f)
+            curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
+            lineTo(13.17f, 12f)
+            lineToRelative(-3.88f, 3.88f)
+            curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
+            curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
+            lineToRelative(4.59f, -4.59f)
+            curveToRelative(0.39f, -0.39f, 0.39f, -1.02f, 0f, -1.41f)
+            lineTo(10.7f, 6.7f)
+            curveToRelative(-0.38f, -0.38f, -1.02f, -0.38f, -1.41f, 0.01f)
+            close()
+        }
+    }
+
     val Close: ImageVector by lazy {
         icon("Close") {
             moveTo(18.3f, 5.71f)
@@ -79,6 +95,22 @@ object WatchAnkiIcons {
             lineTo(13.41f, 12f)
             lineToRelative(4.89f, -4.89f)
             curveToRelative(0.38f, -0.38f, 0.38f, -1.02f, 0f, -1.4f)
+            close()
+        }
+    }
+
+    val ExpandMore: ImageVector by lazy {
+        icon("ExpandMore") {
+            moveTo(15.88f, 9.29f)
+            lineTo(12f, 13.17f)
+            lineTo(8.12f, 9.29f)
+            curveToRelative(-0.39f, -0.39f, -1.02f, -0.39f, -1.41f, 0f)
+            curveToRelative(-0.39f, 0.39f, -0.39f, 1.02f, 0f, 1.41f)
+            lineToRelative(4.59f, 4.59f)
+            curveToRelative(0.39f, 0.39f, 1.02f, 0.39f, 1.41f, 0f)
+            lineToRelative(4.59f, -4.59f)
+            curveToRelative(0.39f, -0.39f, 0.39f, -1.02f, 0f, -1.41f)
+            curveToRelative(-0.39f, -0.38f, -1.03f, -0.39f, -1.42f, 0f)
             close()
         }
     }

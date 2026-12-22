@@ -71,6 +71,7 @@ fun WatchAnkiApp(
                 DeckListScreen(
                     state = state,
                     onOpenDeck = { deckId -> navController.navigate(Routes.study(deckId)) },
+                    onToggleDeckCollapsed = vm::toggleDeckCollapsed,
                     onSync = vm::syncNow,
                     onFullSync = vm::confirmFullSync,
                     onOpenLogin = { navController.navigate(Routes.LOGIN) },
